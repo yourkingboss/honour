@@ -1,0 +1,1469 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 AndyWang. All rights reserved. Personal showcase; no commercial use or redistribution without permission. -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0e4f63">
+<title>像素小人接驳 · 纯净版</title>
+<style>
+/* ===== Step 1 · 设计令牌层：全站唯一青蓝色系 ===== */
+:root{
+  --brand-deep:#0b3d4e;
+  --brand-mid:#12657b;
+  --brand-tail:#18899b;
+  --brand-accent:#5fd6e0;
+  --brand-soft:#d8f5f6;
+  --text-on-dark:#eefcff;
+  --sub-on-dark:#a8dbe4;
+  --text-on-light:#123b47;
+  --surface:rgba(255,255,255,.82);
+  --surface-dark:rgba(8,52,66,.72);
+  --line:rgba(255,255,255,.45);
+  --slot-empty:#59cfe0;
+  --link-gold:#f0a81c;
+  --topbar-h:56px;
+  --radius:16px;
+  --shadow:0 10px 28px rgba(5,40,52,.22);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100dvh;background:var(--brand-deep)}
+html,body{height:100%;margin:0;background:var(--brand-deep);color:var(--text-on-dark);
+  font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;overflow:hidden}
+/* ===== Step 3 · 全屏背景层：inset:0 + cover + 双层纹理 ===== */
+.bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(circle at 18% 12%,rgba(95,214,224,.34),transparent 42%),
+    radial-gradient(circle at 84% 86%,rgba(24,137,155,.42),transparent 48%),
+    linear-gradient(158deg,var(--brand-deep) 0%,var(--brand-mid) 55%,var(--brand-tail) 100%) center / cover no-repeat}
+.bg-layer::after{content:"";position:absolute;inset:0;
+  background-image:radial-gradient(rgba(255,255,255,.20) 1.2px,transparent 1.2px);
+  background-size:22px 22px;opacity:.36}
+/* ===== Step 2 · 高度契约 ===== */
+.app{position:relative;z-index:1;height:100vh;height:100dvh;display:flex;flex-direction:column;min-height:0}
+.topbar{flex:none;height:var(--topbar-h);padding:env(safe-area-inset-top) 16px 0;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:linear-gradient(90deg,rgba(9,54,69,.96),rgba(18,101,123,.94));
+  border-bottom:1px solid rgba(255,255,255,.16);color:var(--text-on-dark)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-mark{width:30px;height:30px;flex:none;border-radius:9px;
+  background:linear-gradient(135deg,var(--brand-accent),#a6f0ef);display:grid;place-items:center;
+  box-shadow:0 3px 10px rgba(0,0,0,.2)}
+.brand-mark i{display:grid;grid-template-columns:repeat(2,5px);gap:2px}
+.brand-mark i b{width:5px;height:5px;border-radius:1.5px;background:var(--brand-deep)}
+.brand-mark i b:nth-child(2){background:#ef5c5c}.brand-mark i b:nth-child(3){background:#ffd447}
+.brand-title{font-size:15px;font-weight:800;letter-spacing:.3px;white-space:nowrap}
+.level-pill{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;
+  background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);white-space:nowrap}
+.top-actions{display:flex;align-items:center;gap:7px;min-width:0}
+.top-chip{font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;
+  background:rgba(95,214,224,.18);border:1px solid rgba(95,214,224,.45);color:var(--brand-soft);white-space:nowrap}
+.tb-btn{border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.12);color:var(--text-on-dark);
+  border-radius:10px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+  transition:transform .12s,background .12s}
+.tb-btn:hover{background:rgba(255,255,255,.22)}
+.tb-btn:active{transform:scale(.95)}
+.main{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.view{display:none;flex:1;min-height:0;min-width:0;min-height:calc(100vh - var(--topbar-h))}
+.view.active{display:flex;flex-direction:column}
+
+/* ===== 游戏视图 ===== */
+.game-shell{flex:1;min-height:0;min-width:0;overflow:hidden;display:flex;flex-direction:column;padding:6px 14px 8px;gap:6px}
+.board-stage{flex:1;min-height:0;min-width:0;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative}
+.board-frame{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;
+  max-width:100%;max-height:100%;padding:8px 10px 6px;border-radius:18px;
+  background:var(--surface-dark);border:1px solid var(--line);box-shadow:var(--shadow);backdrop-filter:blur(4px)}
+.board{display:grid;gap:1.5px;border-radius:10px;padding:4px;
+  background:rgba(8,60,74,.55);user-select:none;touch-action:manipulation}
+/* 小人：方块就是头；只有最前排显示小小的身子与腿 */
+.person{position:relative;border-radius:26%;background:var(--head,var(--slot-empty));
+  box-shadow:inset 0 -2px 0 rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.32)}
+.person .torso{display:none;position:absolute;bottom:-13%;left:27%;width:46%;height:24%;
+  border-radius:0 0 34% 34%;background:var(--body,#2b6f7d);
+  box-shadow:inset 0 -1px 0 rgba(0,0,0,.18)}
+.person .leg{display:none;position:absolute;bottom:-31%;width:13%;height:21%;
+  border-radius:0 0 3px 3px;background:#263744;transform-origin:top center}
+.person .leg.l{left:30%}.person .leg.r{right:30%}
+.person.front .torso,.person.front .leg{display:block}
+.person.front .leg.l{animation:idleLeg .7s ease-in-out infinite alternate}
+.person.front .leg.r{animation:idleLeg .7s ease-in-out infinite alternate-reverse}
+.person.walking .leg{animation:walkLeg .48s linear infinite alternate!important}
+.person.walking .leg.r{animation-delay:-.48s!important}
+/* 已上车离开的位置：纯底色、无边框、无圆角，避免误认为等待中的小人 */
+.person.empty{background:transparent;box-shadow:none;border-radius:0}
+@keyframes idleLeg{to{transform:rotate(7deg)}}
+@keyframes walkLeg{from{transform:rotate(-32deg)}to{transform:rotate(32deg)}}
+.fly-person{position:fixed;z-index:26;pointer-events:none;box-shadow:0 3px 7px rgba(0,0,0,.28)}
+.board-meta{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  color:var(--text-on-dark);font-size:12px;font-weight:700;padding:0 2px}
+.progress-track{flex:1;height:8px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+.progress-fill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,var(--brand-accent),#a9f5e8);transition:width .2s}
+
+/* ===== 操作区：车位 + 3×5 车流 ===== */
+.dock{flex:none;background:var(--surface);color:var(--text-on-light);border-radius:var(--radius);
+  border:1px solid rgba(255,255,255,.7);box-shadow:var(--shadow);padding:6px 12px 8px;
+  display:flex;flex-direction:column;gap:5px;backdrop-filter:blur(4px)}
+.dock-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.dock-head strong{font-size:13px}
+.dock-head span{font-size:11px;color:#4b7984;font-weight:600}
+.mini-btn{border:1px solid rgba(18,101,123,.28);background:rgba(95,214,224,.20);color:#0d5363;
+  border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}
+.mini-btn:hover{background:rgba(95,214,224,.38)}
+.mini-btn:disabled{opacity:.45;cursor:default}
+.slots-wrap{position:relative;padding-bottom:15px}
+.slots{display:flex;gap:7px;justify-content:center;align-items:stretch;min-height:78px}
+.slot{width:66px;flex:0 1 78px;max-width:84px;border:2px dashed rgba(18,101,123,.32);border-radius:11px;
+  background:repeating-linear-gradient(135deg,rgba(18,101,123,.04) 0 7px,rgba(255,255,255,.34) 7px 14px);
+  display:grid;place-items:center;position:relative}
+.slot.empty::after{content:"P";font-size:20px;font-weight:900;color:rgba(18,101,123,.22)}
+.slot.occupied{border-style:solid;border-color:rgba(18,101,123,.22);background:rgba(255,255,255,.68)}
+.slot .bus-svg{height:70px;width:auto;display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.16))}
+.slot .arriving{animation:busDriveIn .42s cubic-bezier(.22,.85,.32,1)}
+.slot .wait-tag{position:absolute;bottom:2px;left:2px;font-size:9px;font-weight:900;
+  color:#4a2e00;background:rgba(255,214,92,.94);border-radius:5px;padding:1px 4px;z-index:2}
+.bus-ghost{position:fixed;z-index:25;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.24));
+  animation:driveAway .46s cubic-bezier(.35,.05,.7,.95) forwards}
+@keyframes busDriveIn{from{transform:translateY(44px);opacity:.15}to{transform:none;opacity:1}}
+@keyframes driveAway{
+  0%{transform:translate(0,0) scale(1);opacity:1}
+  25%{transform:translate(0,8px) scale(1);opacity:1}
+  100%{transform:translate(0,112px) scale(.84);opacity:0}
+}
+.link-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
+.traffic{position:relative;border-radius:12px;background:rgba(18,101,123,.09);padding:5px 8px 5px;display:flex;flex-direction:column;gap:2px}
+.traffic-title{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:11px;color:#4b7984;font-weight:700}
+.balance-pill{flex:none;font-size:10px;font-weight:800;color:#0e6072;background:rgba(255,255,255,.82);
+  border:1px solid rgba(18,101,123,.22);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.queue-area{position:relative;padding-top:8px}
+/* 候选车框贴合车身宽度，列间留出充裕间距让腰部连线清晰可见 */
+.traffic-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px;max-width:450px;width:100%;margin:0 auto}
+.traffic-col{display:flex;flex-direction:column;align-items:center;gap:4px;position:relative}
+.unit{width:38px;max-width:100%;border:1px solid rgba(18,101,123,.16);border-radius:9px;background:rgba(255,255,255,.48);
+  padding:1px;display:flex;align-items:center;justify-content:center;position:relative;
+  min-height:44px;opacity:1;filter:none;transition:transform .12s}
+.unit.clickable{border:2px solid var(--link-gold);background:rgba(255,255,255,.94);
+  box-shadow:0 0 0 2px rgba(240,168,28,.20);cursor:pointer}
+.unit.clickable:hover{transform:translateY(-2px)}
+.unit.linked{border-color:#e07b1c;background:rgba(255,248,230,.94)}
+.unit .bus-svg{height:40px;width:auto;display:block}
+.unit.rise{animation:busRise .28s cubic-bezier(.2,.9,.3,1)}
+.unit.empty-slot{visibility:hidden;cursor:default}
+@keyframes busRise{from{transform:translateY(20px);opacity:.1}to{transform:none;opacity:1}}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.tool{border:0;border-radius:10px;padding:6px 5px;font-size:12px;font-weight:800;cursor:pointer;
+  background:linear-gradient(180deg,#1a8aa0,#12667a);color:#f2fdff;
+  box-shadow:0 3px 0 #0b4c5c;transition:transform .1s}
+.tool:hover{filter:brightness(1.08)}.tool:active{transform:translateY(2px);box-shadow:0 1px 0 #0b4c5c}
+.tool.alt{background:linear-gradient(180deg,#f5b642,#e29421);color:#3d2606;box-shadow:0 3px 0 #b87111}
+
+/* ===== 关卡视图 ===== */
+.levels-wrap{flex:1;min-height:0;display:flex;flex-direction:column;padding:16px;gap:14px}
+.levels-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.levels-head h1{margin:0;font-size:22px;letter-spacing:.5px}
+.levels-head p{margin:4px 0 0;font-size:12px;color:var(--sub-on-dark)}
+.levels-grid{flex:1;min-height:0;display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-content:start;overflow:auto}
+.lvl-card{background:var(--surface);color:var(--text-on-light);border-radius:16px;padding:14px;
+  border:1px solid rgba(255,255,255,.75);box-shadow:var(--shadow);cursor:pointer;
+  display:flex;flex-direction:column;gap:8px;text-align:left;transition:transform .14s;backdrop-filter:blur(3px)}
+.lvl-card:hover{transform:translateY(-3px)}
+.lvl-card .lvl-no{font-size:11px;font-weight:800;color:#12657b;letter-spacing:1px}
+.lvl-card .lvl-name{font-size:16px;font-weight:900}
+.lvl-card .lvl-info{font-size:11px;color:#4b7984;font-weight:600}
+.lvl-preview{height:74px;border-radius:10px;background:var(--brand-soft);display:grid;place-items:center;overflow:hidden}
+.lvl-preview canvas{image-rendering:pixelated;height:64px;width:auto;max-width:100%}
+.lvl-card.locked{opacity:.58;cursor:not-allowed}
+.lvl-card.locked:hover{transform:none}
+.levels-foot{flex:none;font-size:12px;color:var(--sub-on-dark);
+  background:rgba(8,52,66,.45);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:10px 14px;line-height:1.6}
+.levels-foot b{color:#fff}
+
+/* ===== 弹层与提示 ===== */
+.overlay{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;
+  background:rgba(6,36,47,.62);backdrop-filter:blur(4px);padding:16px}
+.overlay.show{display:flex}
+.win-card{width:min(360px,100%);background:var(--surface);color:var(--text-on-light);
+  border-radius:22px;padding:24px 22px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35);
+  border:1px solid rgba(255,255,255,.8)}
+.win-emoji{font-size:42px;line-height:1}
+.win-card h2{margin:8px 0 4px;font-size:24px}
+.win-card p{margin:0 0 14px;font-size:13px;color:#4b7984;font-weight:600}
+.win-stars{font-size:30px;letter-spacing:6px;color:#f0a81c;margin:4px 0 12px}
+.win-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.win-btns button{border:0;border-radius:12px;padding:11px 8px;font-size:13px;font-weight:800;cursor:pointer}
+.win-btns .primary{background:linear-gradient(180deg,#1a8aa0,#12667a);color:#fff}
+.win-btns .secondary{background:rgba(18,101,123,.12);color:#0d5363}
+.win-card.fail .win-emoji{font-size:40px}
+.win-card.fail h2{color:#a83232}
+.toast{position:fixed;left:50%;top:calc(var(--topbar-h) + env(safe-area-inset-top) + 12px);
+  transform:translateX(-50%) translateY(-10px);z-index:30;pointer-events:none;opacity:0;
+  background:rgba(8,52,66,.92);color:#eefcff;border:1px solid rgba(95,214,224,.5);
+  border-radius:999px;padding:7px 15px;font-size:12px;font-weight:700;transition:opacity .2s,transform .2s;
+  white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ===== 窄屏 / 移动端 ===== */
+@media (max-width:640px){
+  .topbar{padding-left:9px;padding-right:9px;gap:5px}
+  .brand{gap:6px}.brand-title{font-size:12px}.top-chip{display:none}
+  .level-pill{font-size:10px;padding:2px 6px}.tb-btn{padding:4px 7px;font-size:10px}
+  .game-shell{padding:5px 7px calc(8px + env(safe-area-inset-bottom));gap:5px}
+  .board-frame{padding:6px 7px 4px;border-radius:14px;gap:6px}
+  .dock{padding:6px 8px;gap:4px}
+  .slot{flex:1 1 0;min-width:0;max-width:none;width:auto}
+  .slot .bus-svg{height:62px}
+  .traffic{padding:4px 5px 4px}
+  .traffic-title{font-size:10px}
+  .traffic-rule{display:none}
+  .queue-area{padding-top:7px}
+  .traffic-grid{gap:12px}.traffic-col{gap:3px}
+  .unit{width:34px;min-height:38px}.unit .bus-svg{height:35px}
+  .tool{padding:6px 2px;font-size:11px}
+  .levels-wrap{padding:10px;gap:8px}
+  .levels-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .lvl-card{padding:8px;border-radius:12px;gap:4px}
+  .lvl-preview{height:46px}.lvl-preview canvas{height:40px}
+  .lvl-name{font-size:13px}.lvl-info{font-size:10px}
+  .levels-foot{font-size:10px;padding:8px 10px;line-height:1.45}
+}
+</style>
+</head>
+<body>
+<div class="bg-layer" aria-hidden="true"></div>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark"><i><b></b><b></b><b></b><b></b></i></div>
+      <div class="brand-title">像素小人接驳 · 纯净版</div>
+      <div class="level-pill" id="level-pill">第 1 关</div>
+    </div>
+    <div class="top-actions">
+      <div class="top-chip">纯离线 · 无自动救援</div>
+      <button class="tb-btn" id="btn-music">音乐 开</button>
+      <button class="tb-btn" id="btn-sound">音效 开</button>
+      <button class="tb-btn" id="btn-levels">选关</button>
+      <div class="top-chip" id="ver-badge">V1.9.26.12.25.13.01</div>
+    </div>
+  </header>
+  <main class="main">
+    <section class="view active" id="view-game">
+      <div class="game-shell">
+        <div class="board-stage" id="board-stage">
+          <div class="board-frame">
+            <div class="board" id="board"></div>
+            <div class="board-meta">
+              <span id="level-name">小熊草莓杯</span>
+              <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+              <span id="progress-text">0 / 0 人上车</span>
+            </div>
+          </div>
+        </div>
+        <div class="dock">
+          <div class="dock-head">
+            <strong>车位 <span id="slot-count">5</span> 个 · 数字 = 剩余空位，装满归零开走</strong>
+            <div>
+              <button class="mini-btn" id="btn-tidy">整理车位（手动）</button>
+              <button class="mini-btn" id="btn-expand">+1 车位（手动）</button>
+            </div>
+          </div>
+          <div class="slots-wrap" id="slots-wrap">
+            <div class="slots" id="slots"></div>
+            <svg class="link-overlay" id="slot-links" aria-hidden="true"></svg>
+          </div>
+          <div class="traffic" id="traffic">
+            <div class="traffic-title">
+              <span class="traffic-rule">3 行 × 5 列 · 前后左右无遮挡即可上车 · 腰部连线双车同进退（间隔 ≤3 辆）</span>
+              <span class="balance-pill" id="balance-pill">配色配平 ✓</span>
+              <button class="mini-btn" id="btn-speed">速度 ×1</button>
+            </div>
+            <div class="queue-area" id="queue-area">
+              <div class="traffic-grid" id="traffic-grid"></div>
+              <svg class="link-overlay" id="queue-links" aria-hidden="true"></svg>
+            </div>
+          </div>
+          <div class="tools">
+            <button class="tool" id="btn-hint">提示</button>
+            <button class="tool" id="btn-shuffle">重排车流</button>
+            <button class="tool" id="btn-restart">重玩本关</button>
+            <button class="tool alt" id="btn-auto">一键收尾</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="view" id="view-levels">
+      <div class="levels-wrap">
+        <div class="levels-head">
+          <div><h1>选择关卡</h1><p>每关的小人数与小车空位严格配平，靠规划通关</p></div>
+          <button class="tb-btn" id="btn-back">返回游戏</button>
+        </div>
+        <div class="levels-grid" id="levels-grid"></div>
+        <div class="levels-foot">
+          <b>纯净规则：</b>无广告 / 无内购 / <b>无自动救援</b>。小人前后左右无遮挡即可走出；每列首辆可点，连线双车同色异色皆可、相邻列间隔 ≤3 辆（可跨行），同进退同装满；车位无匹配色则等待，堵死即失败。车空位与等待小人逐色配平，扩位、整理、重排、提示均手动。
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="overlay" id="win-overlay">
+  <div class="win-card">
+    <div class="win-emoji">🚌</div>
+    <h2>全部接走啦！</h2>
+    <div class="win-stars" id="win-stars">★★★</div>
+    <p id="win-desc">本关已清空，全部乘客已上车</p>
+    <div class="win-btns">
+      <button class="secondary" id="win-replay">再玩一次</button>
+      <button class="primary" id="win-next">下一关</button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="fail-overlay">
+  <div class="win-card fail">
+    <div class="win-emoji">🚫</div>
+    <h2>本局失败</h2>
+    <p id="fail-desc">车位已满，且没有能接走前排小人的小巴。本游戏不提供自动救援，卡死即失败。</p>
+    <div class="win-btns">
+      <button class="secondary" id="fail-continue">我手动再试试</button>
+      <button class="primary" id="fail-replay">重玩本关</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== 版本 ===== */
+const VERSION = "V1.9.26.12.25.13.01";
+
+/* ===== 内容配色（小人头 / 小巴车；不参与 UI 主色系） ===== */
+const PAL = {
+  T:"#5fd2e0", K:"#4e5268", W:"#f8fbff", C:"#ffd9a3", P:"#f7a8bd", B:"#b96b34",
+  G:"#5ed344", O:"#ff9c2e", S:"#66c7e8", Y:"#ffd447", R:"#ef5c5c", V:"#a980ea",
+  M:"#e06fd0", N:"#4f7fd6", L:"#c8e04a", H:"#7ad6a0", J:"#f08c5a", Q:"#8f6fe0", I:"#5ad0c0"
+};
+const NAME = {T:"青",K:"黑",W:"白",C:"奶油",P:"粉",B:"棕",G:"绿",O:"橙",S:"蓝",Y:"黄",R:"红",V:"紫",
+  M:"品红",N:"蓝",L:"草绿",H:"薄荷",J:"橙红",Q:"靛紫",I:"青绿"};
+const LIGHT = new Set(["T","W","C","P","G","O","S","Y","L","H","I"]);
+/* 新增色池：颜色拆分时逐个取用，每关用满约 13 种车色（约为原来的近一倍） */
+const NEW_COLORS=["M","N","L","H","J","Q","I"];
+
+/* ===== 像素画构建器（每格是一个小人的头） ===== */
+function makeArt(w, h, fn){
+  const g = Array.from({length:h}, () => Array(w).fill("."));
+  const set = (x,y,c) => {x=Math.round(x);y=Math.round(y);if(x>=0&&x<w&&y>=0&&y<h) g[y][x]=c;};
+  const rect = (x,y,rw,rh,c) => {for(let j=0;j<rh;j++)for(let i=0;i<rw;i++)set(x+i,y+j,c);};
+  const disc = (cx,cy,rx,ry,c) => {
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const dx=(x-cx)/rx, dy=(y-cy)/ry; if(dx*dx+dy*dy<=1) set(x,y,c);
+    }
+  };
+  const line = (x0,y0,x1,y1,c) => {
+    const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0));
+    for(let i=0;i<=n;i++) set(x0+(x1-x0)*i/n, y0+(y1-y0)*i/n, c);
+  };
+  fn({set,rect,disc,line,w,h});
+  return g;
+}
+const LEVELS = [
+  {name:"小熊草莓杯", build:()=>makeArt(20,22,({rect,disc,set})=>{
+    rect(3,6,14,15,"K"); rect(4,7,12,13,"P");
+    disc(10,4.5,6,3.5,"K"); disc(10,4.5,5,2.5,"C");
+    disc(7,4,1.8,1.6,"P"); disc(13,4,1.8,1.6,"P"); disc(10,3,2,1,"P");
+    rect(4,7,12,3,"C"); set(6,8,"P"); set(9,7,"P"); set(13,8,"P"); set(11,9,"P");
+    rect(3,10,14,2,"K"); rect(4,10,12,1,"P"); rect(4,11,12,1,"W");
+    disc(10,14.5,5.2,4,"K"); disc(10,14.5,4.3,3.2,"B");
+    disc(6.3,11.7,1.4,1.4,"K"); disc(6.3,11.7,0.9,0.9,"C");
+    disc(13.7,11.7,1.4,1.4,"K"); disc(13.7,11.7,0.9,0.9,"C");
+    disc(8.3,14,1,1,"K"); disc(11.7,14,1,1,"K");
+    set(8,13.5,"W"); set(11.5,13.5,"W");
+    disc(10,15.4,1.2,.9,"K"); disc(10,16.3,1.4,.8,"C");
+    set(5.6,15.3,"P"); set(14.4,15.3,"P");
+    rect(4,17,12,2,"G"); rect(5,19,10,1,"P");
+    rect(6,18,2,1,"O"); rect(9,18,3,1,"O"); rect(13,18,2,1,"O");
+    rect(3,20,14,1,"K");
+    set(1,16,"W"); set(2,16,"W"); set(1,17,"W"); set(2,17,"W");
+    set(17,16,"W"); set(18,16,"W"); set(17,17,"W"); set(18,17,"W");
+  })},
+  {name:"橘猫乖乖", build:()=>makeArt(18,18,({rect,disc,set,line})=>{
+    rect(3,3,4,5,"K"); rect(4,4,2,3,"O"); rect(11,3,4,5,"K"); rect(12,4,2,3,"O");
+    disc(9,10,7,6.3,"K"); disc(9,10,6,5.4,"O");
+    rect(8,5,2,3,"B"); set(6,6,"B"); set(11,6,"B");
+    disc(9,12.5,4.8,3,"C");
+    disc(6.5,9.8,1.1,1.4,"K"); disc(11.5,9.8,1.1,1.4,"K");
+    set(6,9,"W"); set(11,9,"W");
+    set(9,11.5,"P"); set(8,12.5,"K"); set(10,12.5,"K");
+    set(4.5,11.7,"P"); set(13.5,11.7,"P");
+    line(2,11,5,11.5,"W"); line(2,13,5,12.8,"W");
+    line(13,11.5,16,11,"W"); line(13,12.8,16,13,"W");
+    rect(5,15,8,1,"R"); disc(9,16.3,1.2,1.2,"Y"); set(9,16.5,"K");
+  })},
+  {name:"草莓奶油蛋糕", build:()=>makeArt(18,18,({rect,disc,set})=>{
+    disc(9,3.5,2,2,"K"); disc(9,3.6,1.5,1.5,"R");
+    set(8,3,"W"); set(9,2,"G"); set(10,2,"G");
+    rect(4,5,10,4,"K"); rect(5,6,8,3,"C");
+    rect(5,6,8,1,"W"); set(6,7,"P"); set(9,7,"P"); set(12,7,"P");
+    rect(3,9,12,4,"K"); rect(4,10,10,3,"P"); rect(4,10,10,1,"C");
+    set(5,11,"W"); set(8,11,"W"); set(11,11,"W"); set(13,11,"W");
+    rect(2,13,14,2,"K"); rect(3,13,12,1,"O");
+    rect(1,15,16,1,"K"); rect(2,16,14,1,"W");
+    disc(4,4,1.2,1.2,"R"); disc(14,4,1.2,1.2,"R"); set(4,2,"G"); set(14,2,"G");
+  })},
+  {name:"池塘小黄鸭", build:()=>makeArt(18,18,({rect,disc,set})=>{
+    rect(1,14,16,3,"S"); rect(3,15,4,1,"W"); rect(11,16,4,1,"W");
+    disc(8.5,11.5,6.5,4,"K"); disc(8.5,11.2,5.7,3.3,"Y");
+    disc(9.5,11.5,3,2,"C"); set(8,11,"W"); set(10,12,"W");
+    rect(2,9,3,3,"K"); rect(3,9,2,2,"Y");
+    disc(12,6.5,3.6,3.6,"K"); disc(12,6.5,3,3,"Y");
+    set(13,5.5,"K"); set(13.5,5,"W"); set(10.5,7.5,"P");
+    rect(14,7,4,2,"K"); rect(14,7,3,1,"O");
+    set(4,13,"W"); set(14,14,"W");
+  })},
+  {name:"冲天小火箭", build:()=>makeArt(18,20,({rect,disc,set,line})=>{
+    set(2,3,"Y"); set(15,5,"Y"); set(3,12,"Y"); set(15,14,"Y"); set(2,16,"W");
+    rect(7,16,4,2,"O"); rect(8,18,2,2,"Y");
+    rect(4,12,3,4,"K"); rect(5,12,2,3,"R");
+    rect(11,12,3,4,"K"); rect(11,12,2,3,"R");
+    rect(6,5,6,12,"K"); rect(7,6,4,10,"W");
+    line(9,1,6,5,"K"); line(9,1,12,5,"K");
+    for(let y=2;y<=5;y++){const hw=y-2; rect(9-hw,y,hw*2+1,1,"R");}
+    disc(9,9,2.2,2.2,"K"); disc(9,9,1.5,1.5,"S"); set(8,8,"W");
+    rect(7,13,4,1,"R"); rect(7,14,4,1,"C");
+  })},
+  {name:"爱心气球", build:()=>makeArt(18,18,({rect,disc,set,line})=>{
+    disc(6,6,3.5,3.5,"K"); disc(12,6,3.5,3.5,"K");
+    line(3,7,9,14,"K"); line(15,7,9,14,"K");
+    disc(6,6,2.7,2.7,"R"); disc(12,6,2.7,2.7,"R");
+    for(let y=7;y<=12;y++){const hw=Math.min(5,y-6); rect(9-hw,y,hw*2+1,1,"R");}
+    disc(6.5,5,1.2,1.5,"P"); set(5,4,"W"); set(5,5,"W");
+    rect(8,13,2,1,"K"); line(9,14,9,17,"K"); line(9,14,11,17,"K");
+    set(3,15,"G"); set(4,15,"G"); set(3,16,"Y"); set(4,16,"G");
+    set(14,15,"G"); set(15,15,"G"); set(14,16,"G"); set(15,16,"Y");
+  })},
+  {name:"向日葵笑脸", build:()=>makeArt(18,20,({rect,disc,set})=>{
+    for(let a=0;a<12;a++){const t=a*Math.PI/6;disc(9+Math.cos(t)*5,7+Math.sin(t)*5,1.8,1.8,"K");}
+    for(let a=0;a<12;a++){const t=a*Math.PI/6;disc(9+Math.cos(t)*5,7+Math.sin(t)*5,1.3,1.3,"Y");}
+    disc(9,7,4.2,4.2,"K"); disc(9,7,3.4,3.4,"B");
+    set(7.5,6.5,"K"); set(10.5,6.5,"K"); set(7.5,6,"W"); set(10.5,6,"W");
+    rect(7,8.5,5,1,"K"); rect(8,9,3,1,"P");
+    rect(8,11,2,8,"K"); rect(8.5,11,1,8,"G");
+    disc(5,14,2.6,1.6,"K"); disc(5,14,2,1.1,"G");
+    disc(13,15,2.6,1.6,"K"); disc(13,15,2,1.1,"G");
+    rect(5,18,8,1,"G");
+  })},
+  {name:"彩虹小屋", build:()=>makeArt(20,18,({rect,disc,set})=>{
+    ["R","O","Y","G","S"].forEach((c,i)=>{
+      const r=9-i;
+      for(let x=1;x<19;x++)for(let y=1;y<12;y++){
+        const d=Math.hypot(x-10,y-11);
+        if(d>=r-1.1&&d<r&&y<11) set(x,y,c);
+      }
+    });
+    disc(4,10,2,1.3,"W"); disc(16,10,2,1.3,"W");
+    rect(1,15,18,2,"G"); set(3,14,"G"); set(17,14,"G");
+    rect(5,9,10,6,"K"); rect(6,10,8,5,"C");
+    for(let y=5;y<=9;y++){const hw=y-5; rect(10-hw,y,hw*2+1,1,"K");}
+    for(let y=6;y<=9;y++){const hw=y-6; rect(10-hw,y,hw*2+1,1,"R");}
+    rect(9,12,2,3,"K"); rect(9,12,1,3,"B"); set(10,13,"Y");
+    rect(7,11,2,2,"K"); rect(7.5,11.5,1,1,"S");
+    rect(12,11,2,2,"K"); rect(12.5,11.5,1,1,"S");
+    disc(17,3,1.5,1.5,"Y");
+  })}
+];
+
+/* ===== 工具函数 ===== */
+const $ = id => document.getElementById(id);
+let soundOn = true, audioCtx = null;
+function tone(freq, dur, type="sine", vol=.05, when=0){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    const t=audioCtx.currentTime+when;
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type;o.frequency.value=freq;
+    g.gain.setValueAtTime(vol,t);
+    g.gain.exponentialRampToValueAtTime(.0008,t+dur);
+    o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+dur);
+  }catch(e){}
+}
+function sfx(freq=520,dur=.07,type="sine",vol=.05){if(soundOn)tone(freq,dur,type,vol,0);}
+let toastTimer=null;
+function toast(msg){
+  const t=$("toast");t.textContent=msg;t.classList.add("show");
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2200);
+}
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+function shuffleArr(a,r){for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function shade(hex,delta){
+  const n=parseInt(hex.slice(1),16);
+  const c=v=>Math.max(0,Math.min(255,v));
+  const r=c(((n>>16)&255)+delta),g=c(((n>>8)&255)+delta),b=c((n&255)+delta);
+  return "#"+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+
+/* ===== 轻柔欢快背景音乐（纯正弦、慢节奏、无高频方波，不刺耳） ===== */
+function softTone(freq,dur,vol=.018,when=0){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    const t=audioCtx.currentTime+when;
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type="sine";o.frequency.value=freq;
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.linearRampToValueAtTime(vol,t+.025);
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+dur+.03);
+  }catch(e){}
+}
+const Music = {
+  on:true, timer:null, step:0,
+  // C 大调轻快小调式，最高不超过 G5(784Hz)，柔和起伏
+  melody:[392,0,523,659, 587,0,523,0, 440,0,587,698, 659,0,587,0,
+          523,0,659,784, 698,0,659,0, 587,659,523,440, 392,0,392,0],
+  bass:[131,0,0,0, 175,0,0,0, 147,0,0,0, 196,0,0,0,
+        131,0,0,0, 175,0,0,0, 147,0,0,0, 131,0,0,0],
+  start(){
+    if(!this.on || this.timer) return;
+    try{
+      audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+      if(audioCtx.state==="suspended") audioCtx.resume();
+    }catch(e){return;}
+    this.timer=setInterval(()=>this.beat(),260);
+  },
+  beat(){
+    if(!this.on)return;
+    const i=this.step%32, m=this.melody[i], b=this.bass[i];
+    if(m) softTone(m,.34,.017,0);
+    if(b){softTone(b,.48,.020,0);softTone(b*1.5,.40,.005,0);}
+    this.step++;
+  },
+  stop(){if(this.timer){clearInterval(this.timer);this.timer=null;}},
+  toggle(){this.on=!this.on;if(this.on){this.start();sfx(560,.08);}else this.stop();
+    $("btn-music").textContent="音乐 "+(this.on?"开":"关");}
+};
+
+/* ===== 45°俯视小巴车 SVG ===== */
+/* 待选区：车头朝屏幕下方（前挡风 + 车灯 + 引擎盖 + 车顶空位数） */
+function busFrontSVG(color,num){
+  const c=PAL[color], roof=shade(c,28), edge=shade(c,-38), dark=shade(c,-64);
+  return '<svg class="bus-svg" viewBox="0 0 56 82" aria-hidden="true">'+
+    '<ellipse cx="28" cy="76" rx="20" ry="3" fill="rgba(0,0,0,.15)"/>'+
+    '<rect x="1" y="40" width="6" height="10" rx="2.5" fill="'+dark+'"/>'+
+    '<rect x="49" y="40" width="6" height="10" rx="2.5" fill="'+dark+'"/>'+
+    '<rect x="2" y="18" width="5.5" height="11" rx="2.5" fill="#262f38"/>'+
+    '<rect x="48.5" y="18" width="5.5" height="11" rx="2.5" fill="#262f38"/>'+
+    '<rect x="1.5" y="53" width="6" height="13" rx="3" fill="#262f38"/>'+
+    '<rect x="48" y="53" width="6" height="13" rx="3" fill="#262f38"/>'+
+    '<path d="M10 5 H46 Q53 5 53 13 V66 Q53 73 45 73 H11 Q3 73 3 66 V13 Q3 5 10 5 Z" fill="'+c+'" stroke="'+edge+'" stroke-width="1.3"/>'+
+    '<path d="M11 9 H45 Q49 9 49 14 V34 H7 V14 Q7 9 11 9 Z" fill="'+roof+'" opacity=".62"/>'+
+    '<rect x="18" y="11" width="20" height="4" rx="2" fill="rgba(255,255,255,.65)"/>'+
+    '<rect x="12" y="31" width="32" height="2" rx="1" fill="'+edge+'" opacity=".45"/>'+
+    '<rect x="13" y="16" width="30" height="14" rx="5" fill="rgba(255,255,255,.92)"/>'+
+    '<text x="28" y="27.5" text-anchor="middle" font-size="13" font-weight="900" fill="#143e4b" font-family="system-ui,sans-serif">'+num+'</text>'+
+    '<path d="M9 37 H47 L44 51 H12 Z" fill="#d9f3fa" stroke="'+edge+'" stroke-width=".8"/>'+
+    '<path d="M17 38 L22 50 H27 L21 38 Z" fill="#ffffff" opacity=".72"/>'+
+    '<path d="M30 38 L34 50 H37 L33 38 Z" fill="#ffffff" opacity=".42"/>'+
+    '<rect x="7" y="52" width="42" height="13" rx="3" fill="'+roof+'" opacity=".55"/>'+
+    '<line x1="13" y1="54" x2="23" y2="56" stroke="#2b3942" stroke-width="1.2"/>'+
+    '<line x1="43" y1="54" x2="33" y2="56" stroke="#2b3942" stroke-width="1.2"/>'+
+    '<rect x="8" y="61" width="9" height="5" rx="2" fill="#ffe68a" stroke="'+edge+'" stroke-width=".6"/>'+
+    '<rect x="39" y="61" width="9" height="5" rx="2" fill="#ffe68a" stroke="'+edge+'" stroke-width=".6"/>'+
+    '<rect x="19" y="63" width="18" height="4" rx="1.5" fill="'+dark+'" opacity=".8"/>'+
+    '<rect x="10" y="68" width="36" height="4" rx="2" fill="'+edge+'"/>'+
+    '</svg>';
+}
+/* 车位内：车尾朝上对着小人，后门两扇敞开，露出车厢与踏板 */
+function busRearSVG(color,num,wait){
+  const c=PAL[color], roof=shade(c,28), edge=shade(c,-38), dark=shade(c,-68);
+  const txt=LIGHT.has(color)?"#203442":"#ffffff";
+  return '<svg class="bus-svg" viewBox="0 0 60 86" aria-hidden="true">'+
+    '<ellipse cx="30" cy="78" rx="22" ry="3.2" fill="rgba(0,0,0,.16)"/>'+
+    '<rect x="2" y="48" width="5.5" height="12" rx="2.5" fill="#262f38"/>'+
+    '<rect x="52.5" y="48" width="5.5" height="12" rx="2.5" fill="#262f38"/>'+
+    '<rect x="0.5" y="62" width="6" height="12" rx="3" fill="#262f38"/>'+
+    '<rect x="53.5" y="62" width="6" height="12" rx="3" fill="#262f38"/>'+
+    '<path d="M19 8 L4 2 L3 27 L17 34 Z" fill="'+shade(c,-12)+'" stroke="'+edge+'" stroke-width="1.2"/>'+
+    '<path d="M16 11 L7 7 L6 22 L15 27 Z" fill="#d9f3fa" opacity=".85"/>'+
+    '<path d="M41 8 L56 2 L57 27 L43 34 Z" fill="'+shade(c,-12)+'" stroke="'+edge+'" stroke-width="1.2"/>'+
+    '<path d="M44 11 L53 7 L54 22 L45 27 Z" fill="#d9f3fa" opacity=".85"/>'+
+    '<rect x="18" y="7" width="24" height="28" rx="2" fill="#193742"/>'+
+    '<rect x="20" y="9" width="20" height="22" rx="1.5" fill="'+(wait?"#ffe2a2":"#ffeec9")+'"/>'+
+    '<rect x="22" y="25" width="16" height="3" rx="1" fill="'+dark+'" opacity=".6"/>'+
+    '<rect x="23" y="29" width="14" height="3" rx="1" fill="'+dark+'" opacity=".4"/>'+
+    '<path d="M11 12 H49 Q56 12 56 20 V70 Q56 77 48 77 H12 Q4 77 4 70 V20 Q4 12 11 12 Z" fill="'+c+'" stroke="'+edge+'" stroke-width="1.3" opacity=".97"/>'+
+    '<path d="M11 35 H49 Q53 35 53 40 V62 Q53 67 48 67 H12 Q7 67 7 62 V40 Q7 35 11 35 Z" fill="'+roof+'" opacity=".55"/>'+
+    '<rect x="14" y="39" width="32" height="20" rx="6" fill="rgba(255,255,255,.94)"/>'+
+    '<text x="30" y="54" text-anchor="middle" font-size="17" font-weight="900" fill="#143e4b" font-family="system-ui,sans-serif">'+num+'</text>'+
+    '<text x="30" y="64" text-anchor="middle" font-size="7" font-weight="800" fill="'+txt+'" opacity=".85">空位</text>'+
+    '<rect x="10" y="70" width="40" height="4" rx="2" fill="'+edge+'"/>'+
+    '</svg>';
+}
+function personHTML(){return '<i class="torso"></i><i class="leg l"></i><i class="leg r"></i>';}
+/* 从棋盘底部出口沿空格做四向（上下左右）连通搜索：
+   只要小人上下左右任一方向连着通往出口的空走廊，就能绕出来上车，
+   不必局限在同一列正下方。结果按从下到上、从左到右排序。 */
+function exposedFront(){
+  const R=S.rows, C=S.cols, n=R*C;
+  const reach=new Uint8Array(n), q=[];
+  for(let x=0;x<C;x++){
+    const i=(R-1)*C+x;
+    if(!S.cells[i]){reach[i]=1;q.push(i);}
+  }
+  for(let h=0;h<q.length;h++){
+    const i=q[h], y=(i/C)|0, x=i%C;
+    if(y>0     && !S.cells[i-C] && !reach[i-C]){reach[i-C]=1;q.push(i-C);}
+    if(y<R-1   && !S.cells[i+C] && !reach[i+C]){reach[i+C]=1;q.push(i+C);}
+    if(x>0     && !S.cells[i-1] && !reach[i-1]){reach[i-1]=1;q.push(i-1);}
+    if(x<C-1   && !S.cells[i+1] && !reach[i+1]){reach[i+1]=1;q.push(i+1);}
+  }
+  const out=[];
+  for(let i=0;i<n;i++){
+    if(!S.cells[i])continue;
+    const y=(i/C)|0, x=i%C;
+    // 最底一排直接面向车门（外部出口），始终算无遮挡
+    const open = y===R-1 || (y<R-1 && reach[i+C]) || (y>0 && reach[i-C]) ||
+                 (x>0 && reach[i-1])   || (x<C-1 && reach[i+1]);
+    if(open) out.push({idx:i,x,y,color:S.cells[i]});
+  }
+  out.sort((a,b)=>b.y-a.y || a.x-b.x);
+  return out;
+}
+
+/* ===== 游戏状态 ===== */
+const S = {
+  level:0, cols:0, rows:0, cells:[], cellEls:[], rendered:[], total:0, boarded:0, score:0,
+  columns:[], slots:[], slotCap:5, speed:1, tick:null, hints:0, won:false, failed:false, started:0,
+  uid:1, gid:1, pool:{}, links:[], deadTicks:0
+};
+const COLS=5, ROWS=3, MAX_LINKS=2, MAX_GAP=3, MIN_FREE_TOPS=2;
+let unlocked = 0;
+try{ unlocked = Math.max(0, Math.min(LEVELS.length-1, parseInt(localStorage.getItem("pxclear_unlocked")||"0",10)||0)); }catch(e){}
+
+/* 难度重排：只打散颜色站位，不增删任何颜色的小人数，
+   使色块不再成片、颜色互相遮挡包围，且仍逐色严格配平 */
+function scrambleArt(art, idx){
+  const h=art.length, w=art[0].length, flat=art.flat();
+  const r=rng(90210 + idx*6151);
+  // 所有彩色格（轮廓+内部）一起洗牌：彻底打散色块与整齐外框，"." 背景格保留作为空走廊
+  const colored=[];
+  flat.forEach((c,i)=>{if(c!==".")colored.push(i);});
+  const vals=colored.map(i=>flat[i]);
+  shuffleArr(vals,r);
+  colored.forEach((i,k)=>flat[i]=vals[k]);
+  // 打散同色横块：逐行多次洗牌直到该行最长同色连 ≤3，只挪位置不增删颜色
+  for(let y=0;y<h;y++){
+    let attempt=0;
+    while(attempt++<80){
+      const row=[];for(let x=0;x<w;x++)row.push(flat[y*w+x]);
+      let mr=1,run=1;
+      for(let x=1;x<w;x++){run=(row[x]===row[x-1])?run+1:1;if(run>mr)mr=run;}
+      if(mr<=3)break;
+      shuffleArr(row,r);
+      for(let x=0;x<w;x++)flat[y*w+x]=row[x];
+    }
+  }
+  // 底排直接摆入 6 种不同颜色（先与外部同色格互换，人数严格守恒），保证初始即可看到多色小人
+  const colorSet={};
+  flat.forEach(c=>{if(c&&c!==".")colorSet[c]=1;});
+  const colors=Object.keys(colorSet).slice(0,6);
+  const bottom=[];for(let x=0;x<w;x++)bottom.push((h-1)*w+x);
+  colors.forEach((c,k)=>{
+    const dst=bottom[k];
+    if(flat[dst]===c)return;
+    const src=flat.findIndex((v,i)=>v===c&&!bottom.includes(i));
+    if(src<0)return;
+    const tmp=flat[dst];flat[dst]=flat[src];flat[src]=tmp;
+  });
+  return Array.from({length:h},(_,y)=>flat.slice(y*w,(y+1)*w));
+}
+/* 颜色拆分：把人数最多的几种颜色拆出一半为新色，每关凑到约 13 种车色（近一倍） */
+function enrichColors(art, target){
+  const h=art.length,w=art[0].length,flat=art.flat();
+  const count={};flat.forEach(c=>{if(c&&c!==".")count[c]=(count[c]||0)+1;});
+  let guard=0, ni=0;
+  while(Object.keys(count).length<target && guard++<60){
+    const top=Object.keys(count).sort((a,b)=>count[b]-count[a])[0];
+    if(!top||count[top]<12)break;
+    const fresh=NEW_COLORS[ni++%NEW_COLORS.length];
+    const idxs=[];for(let i=0;i<flat.length;i++) if(flat[i]===top)idxs.push(i);
+    shuffleArr(idxs,rng(4242+guard*77));
+    const k=Math.max(4,Math.round(idxs.length*.45));
+    for(let t=0;t<k;t++) flat[idxs[t]]=fresh;
+    count[top]-=k;count[fresh]=k;
+  }
+  return Array.from({length:h},(_,y)=>flat.slice(y*w,(y+1)*w));
+}
+/* 围度布局：把部分小人塞进「四周被其他颜色围住」的空口袋，
+   制造「前排没有对应颜色、小人被围在后面」的难度；人数与颜色严格守恒 */
+function trapColors(art){
+  const h=art.length,w=art[0].length,flat=art.flat();
+  const isBg=i=>flat[i]===".";
+  const nb4=i=>{
+    const y=(i/w)|0,x=i%w;let n=0;
+    if(y>0&&!isBg(i-w))n++; if(y<h-1&&!isBg(i+w))n++;
+    if(x>0&&!isBg(i-1))n++; if(x<w-1&&!isBg(i+1))n++;
+    return n;
+  };
+  // 1) 从底排空格 BFS 出「可达空走廊」
+  const reach=new Uint8Array(flat.length), q=[];
+  for(let x=0;x<w;x++){const i=(h-1)*w+x;if(isBg(i)){reach[i]=1;q.push(i);}}
+  for(let hh=0;hh<q.length;hh++){
+    const i=q[hh],y=(i/w)|0,x=i%w;
+    if(y>0&&isBg(i-w)&&!reach[i-w]){reach[i-w]=1;q.push(i-w);}
+    if(y<h-1&&isBg(i+w)&&!reach[i+w]){reach[i+w]=1;q.push(i+w);}
+    if(x>0&&isBg(i-1)&&!reach[i-1]){reach[i-1]=1;q.push(i-1);}
+    if(x<w-1&&isBg(i+1)&&!reach[i+1]){reach[i+1]=1;q.push(i+1);}
+  }
+  // 2) 「敞开的」小人：至少一侧贴着可达空走廊（或就在底排）——他们迟早能走
+  const isOpen=i=>{
+    if(((i/w)|0)===h-1)return true;
+    const y=(i/w)|0,x=i%w;
+    return (y<h-1&&reach[i+w])||(y>0&&reach[i-w])||(x>0&&reach[i-1])||(x<w-1&&reach[i+1]);
+  };
+  // 3) 口袋：空格且 ≥3 面被小人围住，且至少一面是「敞开的」小人
+  //    → 被困小人等邻居一走就能出来，保证永远不会出现「必死」封死局
+  const pockets=[];
+  for(let i=0;i<flat.length;i++){
+    if(isBg(i)&&((i/w)|0)<h-1&&nb4(i)>=3){
+      const y=(i/w)|0,x=i%w, openNb=
+        (y>0&&!isBg(i-w)&&isOpen(i-w))||(y<h-1&&!isBg(i+w)&&isOpen(i+w))||
+        (x>0&&!isBg(i-1)&&isOpen(i-1))||(x<w-1&&!isBg(i+1)&&isOpen(i+1));
+      if(openNb)pockets.push(i);
+    }
+  }
+  shuffleArr(pockets,rng(31337));
+  const K=Math.min(pockets.length,Math.max(16,Math.floor(flat.length/26)));
+  const count={};flat.forEach(c=>{if(c&&c!==".")count[c]=(count[c]||0)+1;});
+  const colors=Object.keys(count);
+  const used=new Set();
+  for(let k=0;k<K;k++){
+    const c=colors[Math.floor(rng(k*977+13)()*colors.length)];
+    // 只从「敞开的」同色小人里挪一个去围堵，通道网络保持连通
+    const donors=[];for(let i=0;i<flat.length;i++)
+      if(!isBg(i)&&flat[i]===c&&isOpen(i)&&!used.has(i))donors.push(i);
+    if(!donors.length)continue;
+    const src=donors[Math.floor(rng(k*331+7)()*donors.length)];
+    used.add(src); flat[src]="."; flat[pockets[k]]=c;
+  }
+  return Array.from({length:h},(_,y)=>flat.slice(y*w,(y+1)*w));
+}
+/* ===== 关卡初始化：空位总数 = 小人数，严格配平 ===== */
+function buildLevel(idx){
+  stopTick();
+  let art=scrambleArt(LEVELS[idx].build(), idx);
+  art=enrichColors(art, 12);
+  art=trapColors(art);
+  S.level=idx; S.rows=art.length; S.cols=art[0].length;
+  S.cells=art.flat().map(c=>c==="."?"T":c);
+  S.total=S.cells.length; S.boarded=0; S.score=0; S.hints=0; S.won=false; S.failed=false;
+  S.slotCap=5; S.slots=Array(5).fill(null); S.speed=1; S.started=Date.now();
+  S.uid=1; S.gid=1; S.links=[]; S.deadTicks=0;
+  const counts={};S.cells.forEach(c=>counts[c]=(counts[c]||0)+1);
+  const r=rng(20261224 + idx*7919);
+  S.pool={};
+  Object.keys(counts).sort().forEach(color=>{
+    let rem=counts[color], list=[];
+    while(rem>0){
+      const cap=rem<=28?rem:Math.max(8,Math.min(28,Math.round(12+r()*16)));
+      list.push({color,cap,left:cap});rem-=cap;
+    }
+    shuffleArr(list,r);
+    S.pool[color]=list;
+  });
+  S.columns=Array.from({length:COLS},()=>[]);
+  for(let c=0;c<COLS;c++)for(let row=0;row<ROWS;row++){
+    const u=nextUnit();
+    if(u) S.columns[c][row]=u;
+  }
+  recomputeLinks();
+  $("level-pill").textContent="第 "+(idx+1)+" 关";
+  $("level-name").textContent=LEVELS[idx].name;
+  $("btn-expand").disabled=false;
+  $("btn-speed").textContent="速度 ×1";
+  $("win-overlay").classList.remove("show");
+  $("fail-overlay").classList.remove("show");
+  initBoardDOM();
+  renderAll();
+  requestAnimationFrame(fitBoard);
+  startTick();
+}
+function frontCounts(){
+  const c={};
+  exposedFront().forEach(p=>c[p.color]=(c[p.color]||0)+1);
+  return c;
+}
+function upcomingCounts(){
+  const c={};
+  for(let i=0;i<S.cells.length;i++){const col=S.cells[i];if(col)c[col]=(c[col]||0)+1;}
+  return c;
+}
+function totalPoolLeft(){
+  let n=0;
+  Object.keys(S.pool).forEach(k=>S.pool[k].forEach(car=>n+=car.left));
+  S.columns.forEach(col=>col.forEach(u=>{if(u)n+=u.left;}));
+  S.slots.forEach(u=>{if(u)n+=u.left;});
+  return n;
+}
+/* 按颜色核对「还在等待的小人数」与「尚未上车的车空位数」（含未发牌车池 + 3×5 候选区 + 车位） */
+function colorBalance(){
+  const bal={};
+  const add=(color,left)=>{if(!bal[color])bal[color]={people:0,cap:0};bal[color].cap+=left;};
+  for(let i=0;i<S.cells.length;i++){
+    const c=S.cells[i];
+    if(c){if(!bal[c])bal[c]={people:0,cap:0};bal[c].people++;}
+  }
+  Object.keys(S.pool).forEach(k=>S.pool[k].forEach(car=>add(k,car.left)));
+  S.columns.forEach(col=>col.forEach(u=>{if(u)add(u.color,u.left);}));
+  S.slots.forEach(u=>{if(u)add(u.color,u.left);});
+  return bal;
+}
+function balanceOK(){
+  const bal=colorBalance();
+  return Object.keys(bal).every(k=>bal[k].people===bal[k].cap);
+}
+/* 新车上推时只从「仍有等待小人」的颜色发车；加权优先发「车空位相对等待人数偏多」的颜色，
+   避免某色小人走光后候车区留下孤儿车导致配色失衡；3×5 候车区呈现 7 种左右车色 */
+function nextUnit(){
+  const fc=frontCounts(), uc=upcomingCounts();
+  const avail=Object.keys(S.pool).filter(k=>S.pool[k].length && uc[k]>0);
+  if(!avail.length)return null;
+  const carLeft={};
+  Object.keys(S.pool).forEach(k=>carLeft[k]=S.pool[k].reduce((s,c)=>s+c.left,0));
+  S.columns.forEach(col=>col.forEach(u=>{if(u)carLeft[u.color]+=u.left;}));
+  S.slots.forEach(u=>{if(u)carLeft[u.color]+=u.left;});
+  const weights=avail.map(k=>((uc[k]+1)/(carLeft[k]+1))*Math.sqrt(Math.max(1,uc[k])+2*(fc[k]||0)));
+  let pick=rng(S.uid*104729+3)()*weights.reduce((a,b)=>a+b,0);
+  let color=avail[avail.length-1];
+  for(let i=0;i<avail.length;i++){pick-=weights[i];if(pick<=0){color=avail[i];break;}}
+  const car=S.pool[color].shift();
+  return {id:"u"+(S.uid++),color,cap:car.cap,left:car.left,partnerId:null,groupId:null,arrived:false};
+}
+function refillColumn(c){
+  while(S.columns[c].length<ROWS){
+    const u=nextUnit();
+    if(!u)break;
+    S.columns[c].push(u);
+  }
+}
+/* ===== 连线：相邻列、按车流顺序间隔车数 ≤3（可跨行），同色异色皆可 ===== */
+function linkGap(c1,r1,c2,r2){
+  return Math.abs((r1*COLS+c1)-(r2*COLS+c2))-1;
+}
+function findUnitPos(id){
+  for(let c=0;c<COLS;c++)for(let r=0;r<S.columns[c].length;r++)
+    if(S.columns[c][r]&&S.columns[c][r].id===id)return {c,r,u:S.columns[c][r]};
+  return null;
+}
+function findUnitAnywhere(id){
+  const p=findUnitPos(id);
+  if(p)return p;
+  const i=S.slots.findIndex(u=>u&&u.id===id);
+  if(i>=0)return {slot:i,u:S.slots[i]};
+  return null;
+}
+function findPartnerPos(u){
+  if(!u||!u.partnerId)return null;
+  return findUnitPos(u.partnerId);
+}
+function clearLinkForUnit(u){
+  if(!u)return;
+  const pid=u.partnerId;
+  if(pid){
+    const other=findUnitAnywhere(pid);
+    if(other&&other.u!==u){other.u.partnerId=null;other.u.groupId=null;}
+    u.partnerId=null;u.groupId=null;
+  }
+  S.links=S.links.filter(l=>l.a!==u.id&&l.b!==u.id);
+}
+function applyLink(a,b,gid){
+  a.partnerId=b.id;b.partnerId=a.id;a.groupId=gid;b.groupId=gid;
+}
+function recomputeLinks(){
+  // 1) 清理失效连线（有车离开队列、不再相邻列、间隔超 3 辆）
+  S.links=S.links.filter(l=>{
+    const p=findUnitPos(l.a), q=findUnitPos(l.b);
+    return !!(p&&q&&Math.abs(p.c-q.c)===1&&linkGap(p.c,p.r,q.c,q.r)<=MAX_GAP);
+  });
+  S.columns.forEach(col=>col.forEach(u=>{if(u){u.partnerId=null;u.groupId=null;}}));
+  S.links.forEach(l=>{
+    const p=findUnitPos(l.a), q=findUnitPos(l.b);
+    if(p&&q)applyLink(p.u,q.u,l.gid);
+  });
+  // 2) 补齐连线：同色 / 异色一视同仁，随机挑选；始终保留至少 2 个自由列首便于手动腾挪
+  let guard=0;
+  while(S.links.length<MAX_LINKS && guard++<60){
+    const linkedTops=new Set();
+    S.columns.forEach(col=>{if(col[0]&&col[0].partnerId)linkedTops.add(col[0].id);});
+    const cands=[];
+    for(let c=0;c<COLS-1;c++)for(let r1=0;r1<ROWS;r1++)for(let r2=0;r2<ROWS;r2++){
+      const u=S.columns[c][r1], v=S.columns[c+1][r2];
+      if(!u||!v||u.partnerId||v.partnerId)continue;
+      const gap=linkGap(c,r1,c+1,r2);
+      if(gap<0||gap>MAX_GAP)continue;
+      const addTops=(r1===0?1:0)+(r2===0?1:0);
+      if(linkedTops.size+addTops>COLS-MIN_FREE_TOPS)continue;
+      cands.push({a:u,b:v,gap});
+    }
+    if(!cands.length)break;
+    const r=rng(S.uid*9973+S.links.length*131+S.level*577+31);
+    const pick=cands[Math.floor(r()*cands.length)];
+    const gid="g"+(S.gid++);
+    applyLink(pick.a,pick.b,gid);
+    S.links.push({a:pick.a.id,b:pick.b.id,gap:pick.gap,gid});
+  }
+}
+
+/* ===== 棋盘渲染 ===== */
+function initBoardDOM(){
+  const board=$("board");board.innerHTML="";
+  const frag=document.createDocumentFragment();
+  S.cellEls=[];S.rendered=[];
+  S.cells.forEach(c=>{
+    const d=document.createElement("div");
+    d.className="person";
+    d.style.setProperty("--head",PAL[c]);
+    d.style.setProperty("--body",shade(PAL[c],-34));
+    d.innerHTML=personHTML();
+    frag.appendChild(d);S.cellEls.push(d);S.rendered.push(c);
+  });
+  board.appendChild(frag);
+}
+function updateFrontRow(){
+  const exposed=new Set(exposedFront().map(p=>p.idx));
+  for(let i=0;i<S.cells.length;i++){
+    S.cellEls[i].classList.toggle("front",exposed.has(i));
+  }
+}
+function updateBoardDOM(){
+  for(let i=0;i<S.cells.length;i++){
+    if(S.rendered[i]===S.cells[i])continue;
+    const c=S.cells[i], el=S.cellEls[i];
+    if(c===null) el.className="person empty";
+    else{
+      el.className="person";
+      el.style.setProperty("--head",PAL[c]);
+      el.style.setProperty("--body",shade(PAL[c],-34));
+    }
+    S.rendered[i]=c;
+  }
+  updateFrontRow();
+  $("progress-fill").style.width=(S.boarded/S.total*100).toFixed(1)+"%";
+  $("progress-text").textContent=S.boarded+" / "+S.total+" 人上车";
+}
+function fitBoard(){
+  const stage=$("board-stage"), board=$("board");
+  if(!stage||!board)return;
+  const availW=Math.max(80,Math.min(stage.clientWidth,window.innerWidth)-30);
+  const availH=Math.max(80,stage.clientHeight-74);
+  const cell=Math.max(5,Math.floor(Math.min(availW/S.cols,availH/S.rows)));
+  board.style.gridTemplateColumns="repeat("+S.cols+","+cell+"px)";
+  board.style.gridTemplateRows="repeat("+S.rows+","+cell+"px)";
+}
+function renderDock(){
+  // 记录上一帧各车位置，用于「行驶轨迹」动画：前排挪开后后面的车往前开一格
+  const prevPos={};
+  document.querySelectorAll("#traffic-grid .unit[data-unit]").forEach(el=>{
+    prevPos[el.dataset.unit]=el.getBoundingClientRect().top;
+  });
+  const slotsEl=$("slots");slotsEl.innerHTML="";
+  for(let i=0;i<S.slotCap;i++){
+    const u=S.slots[i], box=document.createElement("div");
+    box.className="slot "+(u?"occupied":"empty");box.dataset.slot=i;
+    if(u){
+      const waitingPartner=u.left<=0 && u.partnerId && S.slots.some(x=>x&&x.id===u.partnerId);
+      const tag=waitingPartner?'<span class="wait-tag">等同伴</span>':'';
+      box.innerHTML=busRearSVG(u.color,u.left,waitingPartner)+tag;
+      if(u.arrived){box.firstElementChild.classList.add("arriving");u.arrived=false;}
+    }
+    slotsEl.appendChild(box);
+  }
+  const wait=S.total-S.boarded, cap=totalPoolLeft();
+  $("balance-pill").textContent="配色配平 "+(balanceOK()?"✓":"✕")+" · "+wait+" = "+cap;
+  $("slot-count").textContent=S.slotCap;
+  $("btn-expand").disabled=S.slotCap>=7;
+  $("btn-expand").textContent=S.slotCap>=7?"车位已扩满":"+1 车位（手动）";
+  const grid=$("traffic-grid");grid.innerHTML="";
+  for(let c=0;c<COLS;c++){
+    const col=document.createElement("div");col.className="traffic-col";col.dataset.col=c;
+    for(let row=0;row<ROWS;row++){
+      const u=S.columns[c][row];
+      const d=document.createElement("div");
+      if(!u){d.className="unit empty-slot";col.appendChild(d);continue;}
+      const cls=(row===0?"clickable ":"")+(u.partnerId?"linked ":"");
+      d.className="unit "+cls;d.dataset.unit=u.id;d.dataset.col=c;d.dataset.row=row;
+      d.innerHTML=busFrontSVG(u.color,u.left);
+      col.appendChild(d);
+    }
+    grid.appendChild(col);
+  }
+  // 行驶轨迹动画：已有车按新旧行差往前开一格；新车从下方开上来（不抖动）
+  if(Object.keys(prevPos).length){
+    document.querySelectorAll("#traffic-grid .unit[data-unit]").forEach(el=>{
+      const oldTop=prevPos[el.dataset.unit];
+      if(oldTop===undefined){
+        const h=el.getBoundingClientRect().height;
+        el.animate([{transform:"translateY("+(h+6)+"px)",opacity:.25},{transform:"none",opacity:1}],
+          {duration:340,easing:"cubic-bezier(.25,.8,.35,1)"});
+      }else{
+        const delta=oldTop-el.getBoundingClientRect().top;
+        if(Math.abs(delta)>3){
+          el.animate([{transform:"translateY("+delta.toFixed(1)+"px)"},{transform:"none"}],
+            {duration:260,easing:"cubic-bezier(.3,.7,.3,1)"});
+        }
+      }
+    });
+  }
+  requestAnimationFrame(drawLinkOverlays);
+}
+function drawLinkOverlays(){drawQueueLinks();drawSlotLinks();}
+/* 连线从两车「腰部」（车身左右中点）发出，不再从车尾用弧线连接 */
+function svgWaistLink(box,a,b){
+  if(!box)return "";
+  const r=box.getBoundingClientRect();
+  let L=a,R=b;
+  if(a.left>b.left){L=b;R=a;}
+  const x1=L.right-r.left+1, y1=L.top+L.height/2-r.top;
+  const x2=R.left-r.left-1, y2=R.top+R.height/2-r.top;
+  // 腰部直连：不加弧线、不加文字标签，仅保留连线与端点
+  const d="M"+x1.toFixed(1)+" "+y1.toFixed(1)+" L"+x2.toFixed(1)+" "+y2.toFixed(1);
+  return '<path d="'+d+'" fill="none" stroke="#e07b1c" stroke-width="7.2" stroke-linecap="round"/>'+
+    '<circle cx="'+x1.toFixed(1)+'" cy="'+y1.toFixed(1)+'" r="4.4" fill="#e07b1c"/>'+
+    '<circle cx="'+x2.toFixed(1)+'" cy="'+y2.toFixed(1)+'" r="4.4" fill="#e07b1c"/>';
+}
+function drawQueueLinks(){
+  const svg=$("queue-links"), area=$("queue-area");
+  if(!svg||!area)return;
+  let out="";
+  S.links.forEach(l=>{
+    const a=document.querySelector('[data-unit="'+l.a+'"]'), b=document.querySelector('[data-unit="'+l.b+'"]');
+    if(a&&b)out+=svgWaistLink(area,a.getBoundingClientRect(),b.getBoundingClientRect());
+  });
+  svg.innerHTML=out;
+}
+function drawSlotLinks(){
+  const svg=$("slot-links"), wrap=$("slots-wrap");
+  if(!svg||!wrap)return;
+  let out="", done=new Set();
+  S.slots.forEach((u,i)=>{
+    if(!u||!u.partnerId||done.has(u.id))return;
+    const j=S.slots.findIndex(x=>x&&x.id===u.partnerId);
+    if(j<0)return;
+    done.add(u.id);done.add(S.slots[j].id);
+    const a=document.querySelector('[data-slot="'+i+'"]'), b=document.querySelector('[data-slot="'+j+'"]');
+    if(a&&b)out+=svgWaistLink(wrap,a.getBoundingClientRect(),b.getBoundingClientRect());
+  });
+  svg.innerHTML=out;
+}
+function renderAll(){updateBoardDOM();renderDock();}
+function startTick(){stopTick();S.tick=setInterval(tick,S.speed===2?68:88);}
+function stopTick(){if(S.tick){clearInterval(S.tick);S.tick=null;}}
+
+/* ===== 每列最上面一辆可点；连线双车需同时到列首才能同进 ===== */
+function findFreeSlot(){
+  for(let i=0;i<S.slots.length;i++) if(!S.slots[i]) return i;
+  return -1;
+}
+function findFreeAdjacent(){
+  for(let i=0;i<S.slots.length-1;i++) if(!S.slots[i]&&!S.slots[i+1]) return i;
+  return -1;
+}
+function tidySlots(){
+  const used=S.slots.filter(x=>x);
+  const next=Array(S.slotCap).fill(null);
+  used.forEach((u,i)=>next[i]=u);
+  S.slots=next;S.deadTicks=0;renderDock();
+}
+function groupForColumn(c,quiet){
+  const u=S.columns[c]&&S.columns[c][0];
+  if(!u)return null;
+  if(!u.partnerId)return [{c,u}];
+  const pos=findPartnerPos(u);
+  if(!pos||Math.abs(pos.c-c)!==1){
+    clearLinkForUnit(u);recomputeLinks();
+    if(!quiet)toast("连线已失效，请重新点击");
+    return null;
+  }
+  if(pos.r!==0){
+    if(!quiet)toast("连线车还在第 "+(pos.r+1)+" 行，请先点掉第 "+(pos.c+1)+" 列它上面的车");
+    return null;
+  }
+  const g=[{c,u},{c:pos.c,u:pos.u}];
+  g.sort((x,y)=>x.c-y.c);
+  return g;
+}
+function allocateSlots(count){
+  if(count===2){
+    let a=findFreeAdjacent();
+    if(a<0){tidySlots();a=findFreeAdjacent();}
+    if(a>=0)return [a,a+1];
+    const f1=findFreeSlot();
+    if(f1<0)return null;
+    S.slots[f1]={__tmp:true};
+    const f2=findFreeSlot();
+    S.slots[f1]=null;
+    return f2<0?null:[f1,f2];
+  }
+  const f=findFreeSlot();
+  return f<0?null:[f];
+}
+function parkColumn(c){
+  if(S.won||S.failed)return false;
+  const group=groupForColumn(c,false);
+  if(!group)return false;
+  if(group.length>S.slots.filter(x=>!x).length){
+    toast("车位已满，请手动「+1 车位」或「整理车位」解围");
+    return false;
+  }
+  const posList=allocateSlots(group.length);
+  if(!posList){toast("车位不足，连线双车需要 2 个空位");return false;}
+  group.forEach((g,k)=>{
+    S.columns[g.c].shift();
+    S.links=S.links.filter(l=>l.a!==g.u.id&&l.b!==g.u.id);
+    S.slots[posList[k]]=g.u;
+    g.u.arrived=true;
+    refillColumn(g.c);
+  });
+  recomputeLinks();renderDock();S.deadTicks=0;
+  sfx(580,.08,"triangle");
+  toast((group.length===2?"连线双车（"+NAME[group[0].u.color]+" + "+NAME[group[1].u.color]+"色）":"小巴")+
+        "停入车位，剩余空位 "+group.map(g=>g.u.left).join(" / "));
+  return true;
+}
+/* ===== 小人沿空格走廊走出（不穿过其他小人），再走向小巴 ===== */
+function exitPath(idx){
+  const R=S.rows,C=S.cols,n=R*C;
+  const dist=new Int32Array(n).fill(-1), next=new Int32Array(n).fill(-1), q=[];
+  for(let x=0;x<C;x++){
+    const i=(R-1)*C+x;
+    if(!S.cells[i]){dist[i]=0;q.push(i);}
+  }
+  const visit=(i,j)=>{if(!S.cells[j]&&dist[j]<0){dist[j]=dist[i]+1;next[j]=i;q.push(j);}};
+  for(let h=0;h<q.length;h++){
+    const i=q[h], y=(i/C)|0, x=i%C;
+    if(y<R-1)visit(i,i+C);
+    if(y>0)visit(i,i-C);
+    if(x>0)visit(i,i-1);
+    if(x<C-1)visit(i,i+1);
+  }
+  const y0=(idx/C)|0, x0=idx%C;
+  let cur=-1, best=Infinity;
+  if(y0===R-1){cur=idx;best=0;}
+  else{
+    const nb=[];
+    if(y0<R-1)nb.push(idx+C);
+    if(y0>0)nb.push(idx-C);
+    if(x0>0)nb.push(idx-1);
+    if(x0<C-1)nb.push(idx+1);
+    for(const j of nb) if(dist[j]>=0 && dist[j]<best){best=dist[j];cur=j;}
+  }
+  if(cur<0)return [idx];
+  const path=[idx];
+  while(cur>=0){path.push(cur);cur=next[cur];}
+  return path;
+}
+function walkPerson(idx,targetEl,color){
+  const from=S.cellEls[idx];
+  if(!from)return;
+  let toRect=targetEl?targetEl.getBoundingClientRect():null;
+  if(!toRect){
+    const any=$("slots").getBoundingClientRect();
+    toRect={left:any.left+any.width/2-20,top:any.top+10,width:40,height:60};
+  }
+  const fr=from.getBoundingClientRect();
+  const el=document.createElement("div");
+  el.className="person front walking fly-person";
+  el.style.setProperty("--head",PAL[color]);
+  el.style.setProperty("--body",shade(PAL[color],-34));
+  el.style.left=fr.left+"px";el.style.top=fr.top+"px";
+  el.style.width=fr.width+"px";el.style.height=fr.height+"px";
+  el.innerHTML=personHTML();
+  document.body.appendChild(el);
+  const cx=fr.left+fr.width/2, cy=fr.top+fr.height/2;
+  const dx=(toRect.left+toRect.width/2)-cx;
+  const dy=(toRect.top+toRect.height*.2)-cy;
+  const path=exitPath(idx);
+  const frames=[{transform:"translate(0,0) scale(1)",opacity:1}];
+  for(let k=1;k<path.length;k++){
+    const r=S.cellEls[path[k]].getBoundingClientRect();
+    frames.push({transform:"translate("+(r.left+r.width/2-cx).toFixed(1)+"px,"+(r.top+r.height/2-cy).toFixed(1)+"px) scale(1)",opacity:1});
+  }
+  const last=S.cellEls[path[path.length-1]].getBoundingClientRect();
+  // 走出棋盘底部空区后再奔向小巴，绝不横穿其他小人
+  frames.push({transform:"translate("+(last.left+last.width/2-cx).toFixed(1)+"px,"+(last.bottom+10-cy).toFixed(1)+"px) scale(1)",opacity:1});
+  frames.push({transform:"translate("+dx.toFixed(1)+"px,"+dy.toFixed(1)+"px) scale(.55)",opacity:.25});
+  const anim=el.animate(frames,{duration:1320,easing:"linear"});
+  anim.onfinish=()=>el.remove();
+}
+function driveAway(u,slotIdx){
+  const box=document.querySelector('[data-slot="'+slotIdx+'"] .bus-svg');
+  if(box){
+    const r=box.getBoundingClientRect(), clone=box.cloneNode(true);
+    clone.classList.add("bus-ghost");
+    clone.style.cssText="position:fixed;left:"+r.left+"px;top:"+r.top+"px;height:"+r.height+"px;width:auto";
+    document.body.appendChild(clone);
+    setTimeout(()=>clone.remove(),480);
+  }
+  S.slots[slotIdx]=null;
+  clearLinkForUnit(u);
+}
+function departIfReady(u,i){
+  if(u.left>0)return false;
+  if(u.partnerId){
+    const j=S.slots.findIndex(x=>x&&x.id===u.partnerId);
+    if(j>=0){
+      const p=S.slots[j];
+      if(p.left>0)return false; // 等同伴装满，一起开走
+      driveAway(u,i);driveAway(p,j);
+      sfx(760,.14);
+      return true;
+    }
+  }
+  driveAway(u,i);
+  sfx(760,.14);
+  return true;
+}
+function gameOver(){
+  if(S.won||S.failed)return;
+  S.failed=true;stopTick();$("toast").classList.remove("show");
+  $("fail-overlay").classList.add("show");
+  sfx(220,.28,"sawtooth",.045);
+}
+
+/* ===== 主循环：只要前排有同色空位就立即上车；无自动救援 ===== */
+function tick(){
+  if(S.won||S.failed)return;
+  if(!exposedFront().length){win();return;}
+  const per=S.speed===2?5:3; // 每辆小巴每帧最多接走的无遮挡同色人数
+  let changed=false;
+  const seen=new Set();
+  for(let i=0;i<S.slots.length;i++){
+    const u=S.slots[i];
+    if(!u||seen.has(u.id)||u.left<=0)continue;
+    seen.add(u.id);
+    const target=document.querySelector('[data-slot="'+i+'"] .bus-svg');
+    let taken=0;
+    // 每接走一人都会打开新的空走廊，需重新计算四向无遮挡集合
+    while(taken<per && u.left>0){
+      const p=exposedFront().find(p=>S.cells[p.idx]===u.color);
+      if(!p)break;
+      walkPerson(p.idx,target,u.color);
+      S.cells[p.idx]=null;u.left--;S.boarded++;S.score+=10;taken++;changed=true;
+    }
+  }
+  // 统一检查驶离（保证连线双车同帧一起判断）
+  for(let i=0;i<S.slots.length;i++){
+    const u=S.slots[i];
+    if(u&&u.left<=0&&departIfReady(u,i))changed=true;
+  }
+  if(changed){updateBoardDOM();renderDock();S.deadTicks=0;}
+  else{
+    const fc=frontCounts();
+    const canBoard=S.slots.some(u=>u&&u.left>0&&fc[u.color]>0);
+    const allFull=S.slots.every(Boolean);
+    if(allFull&&!canBoard){
+      if(++S.deadTicks>=42)gameOver();
+    }else S.deadTicks=0;
+  }
+  if(S.boarded>=S.total)win();
+}
+
+/* ===== 提示 / 重排 / 一键收尾（均为手动工具，不自动改颜色调度） ===== */
+function hint(){
+  if(S.won||S.failed)return;
+  const fc=frontCounts();
+  for(let c=0;c<COLS;c++){
+    const u=S.columns[c][0];
+    if(!u)continue;
+    if(u.partnerId){
+      const pos=findPartnerPos(u);
+      if(pos&&pos.r>0){
+        const blocker=S.columns[pos.c][0];
+        const el=blocker&&document.querySelector('[data-unit="'+blocker.id+'"]');
+        if(el)el.animate([{transform:"translateY(0)"},{transform:"translateY(-6px)"},{transform:"translateY(0)"}],{duration:550,iterations:2});
+        toast("提示：先点第 "+(pos.c+1)+" 列最上面的车，把第 "+(pos.r+1)+" 行的连线车放出来");
+        S.hints++;sfx(660,.09);return;
+      }
+      if(pos&&(fc[u.color]>0||fc[pos.u.color]>0)){
+        const el=document.querySelector('[data-unit="'+u.id+'"]');
+        if(el)el.animate([{transform:"translateY(0)"},{transform:"translateY(-6px)"},{transform:"translateY(0)"}],{duration:550,iterations:2});
+        toast("提示：点第 "+(c+1)+" 列最上面的连线双车（空位 "+u.left+" / "+pos.u.left+"）");
+        S.hints++;sfx(660,.09);return;
+      }
+    }
+    if(fc[u.color]>0){
+      const el=document.querySelector('[data-unit="'+u.id+'"]');
+      if(el)el.animate([{transform:"translateY(0)"},{transform:"translateY(-6px)"},{transform:"translateY(0)"}],{duration:550,iterations:2});
+      toast("提示：点第 "+(c+1)+" 列最上面 "+NAME[u.color]+" 色小巴（空位 "+u.left+"）");
+      S.hints++;sfx(660,.09);return;
+    }
+  }
+  toast("当前列首没有匹配前排的小巴，可用「+1 车位」「整理车位」「重排车流」手动解围");
+}
+function shuffleQueue(){
+  const r=rng(Date.now()&0xffffff);
+  const all=[];
+  for(let c=0;c<COLS;c++)for(let row=0;row<ROWS;row++) if(S.columns[c][row]) all.push(S.columns[c][row]);
+  shuffleArr(all,r);
+  S.columns=Array.from({length:COLS},()=>[]);
+  for(let c=0;c<COLS;c++)for(let row=0;row<ROWS;row++) S.columns[c][row]=all[c*ROWS+row]||null;
+  Object.keys(S.pool).forEach(k=>shuffleArr(S.pool[k],r));
+  recomputeLinks();renderDock();S.deadTicks=0;
+  toast("已手动重排全部 3×5 车流并重新连线");sfx(420,.06,"triangle");
+}
+function boardOnce(){
+  let moved=false;
+  const seen=new Set();
+  for(let i=0;i<S.slots.length;i++){
+    const u=S.slots[i];
+    if(!u||seen.has(u.id)||u.left<=0)continue;
+    seen.add(u.id);
+    while(u.left>0){
+      const p=exposedFront().find(p=>S.cells[p.idx]===u.color);
+      if(!p)break;
+      S.cells[p.idx]=null;u.left--;S.boarded++;S.score+=10;moved=true;
+    }
+  }
+  return moved;
+}
+function departReady(){
+  let left=false;
+  for(let i=0;i<S.slots.length;i++){
+    const u=S.slots[i];
+    if(u&&u.left<=0&&departIfReady(u,i))left=true;
+  }
+  return left;
+}
+function parkColumnQuiet(c){
+  const group=groupForColumn(c,true);
+  if(!group)return false;
+  if(group.length>S.slots.filter(x=>!x).length)return false;
+  const posList=allocateSlots(group.length);
+  if(!posList)return false;
+  group.forEach((g,k)=>{
+    S.columns[g.c].shift();
+    S.links=S.links.filter(l=>l.a!==g.u.id&&l.b!==g.u.id);
+    S.slots[posList[k]]=g.u;
+    g.u.arrived=true;
+    refillColumn(g.c);
+  });
+  recomputeLinks();
+  return true;
+}
+function autoFinish(){
+  if(S.won||S.failed)return;
+  stopTick();
+  let guard=0;
+  while(S.boarded<S.total && guard++<4000){
+    const moved=boardOnce(), left=departReady();
+    let parked=true;
+    while(parked && S.slots.some(x=>!x)){
+      parked=false;
+      const fc=frontCounts();
+      let bestC=-1,bestScore=-1;
+      for(let c=0;c<COLS;c++){
+        const group=groupForColumn(c,true);
+        if(!group)continue;
+        const need=group.reduce((s,g)=>s+(fc[g.u.color]||0)*100,0);
+        if(need>bestScore){bestScore=need;bestC=c;}
+      }
+      if(bestC>=0 && parkColumnQuiet(bestC))parked=true;
+    }
+    if(!moved&&!left&&!parked)break;
+  }
+  renderAll();
+  if(S.boarded>=S.total){win();return;}
+  S.failed=true;
+  $("fail-desc").textContent="车位与当前车流已无法继续接走前排小人，一键收尾判定本局失败（无自动救援）。";
+  $("fail-overlay").classList.add("show");
+}
+function win(){
+  if(S.won)return;
+  S.won=true;stopTick();$("toast").classList.remove("show");
+  if(S.level+1>unlocked){unlocked=Math.min(LEVELS.length-1,S.level+1);}
+  try{localStorage.setItem("pxclear_unlocked",String(unlocked));}catch(e){}
+  const sec=Math.max(1,Math.round((Date.now()-S.started)/1000));
+  const star=S.hints<=1?3:(S.hints<=3?2:1);
+  $("win-stars").textContent="★".repeat(star)+"☆".repeat(3-star);
+  $("win-desc").textContent="共接走 "+S.total+" 个小人 · 得分 "+S.score+" · 用时 "+sec+" 秒 · 提示 "+S.hints+" 次";
+  $("win-next").textContent=S.level<LEVELS.length-1?"下一关":"回到第 1 关";
+  $("win-overlay").classList.add("show");
+  [523,659,784,1046].forEach((f,i)=>setTimeout(()=>sfx(f,.14,"sine",.06),i*110));
+}
+
+/* ===== 关卡视图 ===== */
+function renderLevels(){
+  const g=$("levels-grid");g.innerHTML="";
+  LEVELS.forEach((lv,i)=>{
+    const card=document.createElement("div");
+    card.className="lvl-card"+(i>unlocked?" locked":"");
+    const art=lv.build(),colors=new Set();
+    art.forEach(r=>r.forEach(c=>colors.add(c==="."?"T":c)));
+    card.innerHTML='<div class="lvl-no">LEVEL '+(i+1)+(i>unlocked?" · 未解锁":"")+'</div>'+
+      '<div class="lvl-preview"><canvas width="'+art[0].length+'" height="'+art.length+'"></canvas></div>'+
+      '<div class="lvl-name">'+lv.name+'</div>'+
+      '<div class="lvl-info">'+art[0].length+'×'+art.length+' · '+art[0].length*art.length+' 小人 · '+colors.size+' 色</div>';
+    const ctx=card.querySelector("canvas").getContext("2d");
+    art.forEach((row,y)=>row.forEach((c,x)=>{ctx.fillStyle=PAL[c==="."?"T":c];ctx.fillRect(x,y,1,1);}));
+    card.addEventListener("click",()=>{
+      if(i>unlocked){toast("先通过前面的关卡");return;}
+      buildLevel(i);switchView("game");
+    });
+    g.appendChild(card);
+  });
+}
+function switchView(v){
+  document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));
+  $("view-"+v).classList.add("active");
+  if(v==="levels")renderLevels();
+  else requestAnimationFrame(()=>{fitBoard();drawLinkOverlays();});
+}
+
+/* ===== 事件绑定 ===== */
+$("traffic-grid").addEventListener("click",e=>{
+  const el=e.target.closest(".unit");
+  if(!el||el.classList.contains("empty-slot"))return;
+  if(!el.classList.contains("clickable")){toast("每列只能从上往下点最上面那辆车，不能跳着点");return;}
+  parkColumn(parseInt(el.dataset.col,10));
+});
+$("btn-tidy").addEventListener("click",()=>{tidySlots();toast("车位已手动整理，空位集中在一起");sfx(480,.07,"triangle");});
+$("btn-expand").addEventListener("click",()=>{
+  if(S.slotCap>=7)return;
+  S.slotCap=Math.min(7,S.slotCap+1);S.slots.push(null);
+  S.deadTicks=0;renderDock();toast("车位已手动扩到 "+S.slotCap+" 个");sfx(620,.1);
+});
+$("btn-speed").addEventListener("click",()=>{
+  S.speed=S.speed===1?2:1;$("btn-speed").textContent="速度 ×"+S.speed;
+  startTick();toast("上车速度已切换为 ×"+S.speed);
+});
+$("btn-hint").addEventListener("click",hint);
+$("btn-shuffle").addEventListener("click",shuffleQueue);
+$("btn-restart").addEventListener("click",()=>{buildLevel(S.level);toast("已重玩本关");});
+$("btn-auto").addEventListener("click",autoFinish);
+$("btn-levels").addEventListener("click",()=>switchView("levels"));
+$("btn-back").addEventListener("click",()=>switchView("game"));
+$("btn-music").addEventListener("click",()=>Music.toggle());
+$("btn-sound").addEventListener("click",()=>{
+  soundOn=!soundOn;$("btn-sound").textContent="音效 "+(soundOn?"开":"关");
+  if(soundOn)sfx(600,.08);
+});
+$("win-replay").addEventListener("click",()=>buildLevel(S.level));
+$("win-next").addEventListener("click",()=>buildLevel((S.level+1)%LEVELS.length));
+$("fail-replay").addEventListener("click",()=>buildLevel(S.level));
+$("fail-continue").addEventListener("click",()=>{
+  $("fail-overlay").classList.remove("show");S.failed=false;S.deadTicks=0;startTick();
+  toast("请用「+1 车位」「整理车位」「重排车流」手动解围");
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="h"||e.key==="H")hint();
+  else if(e.key==="m"||e.key==="M")Music.toggle();
+});
+window.addEventListener("resize",()=>{fitBoard();drawLinkOverlays();});
+if(window.ResizeObserver)new ResizeObserver(()=>{fitBoard();drawLinkOverlays();}).observe($("board-stage"));
+
+/* ===== 启动 ===== */
+$("ver-badge").textContent=VERSION;
+renderLevels();
+buildLevel(0);
+Music.start();
+["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>Music.start(),{once:true}));
+</script>
+</body>
+</html>
